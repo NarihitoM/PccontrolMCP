@@ -70,6 +70,7 @@ public static class PcNative
     const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     const uint KEYEVENTF_KEYUP = 0x0002;
     const uint KEYEVENTF_UNICODE = 0x0004;
+    const uint MOUSEEVENTF_MOVE = 0x0001;
     const uint MOUSEEVENTF_WHEEL = 0x0800;
     const uint MOUSEEVENTF_HWHEEL = 0x1000;
     const int WHEEL_DELTA = 120;
@@ -90,8 +91,13 @@ public static class PcNative
     const int MAX_SCROLL_MS = 1500;
     const int KEY_STEP_MS = 45;
     const int KEY_HOLD_MS = 70;
+    const int HOLD_AUTO_RELEASE_MS = 300000;
 
     static readonly Random Jitter = new Random();
+    static readonly Timer HoldTimer = new Timer(state => ReleaseHeld(), null, Timeout.Infinite, Timeout.Infinite);
+    static bool held;
+    static uint heldDown;
+    static uint heldUp;
 
     static readonly HashSet<ushort> ExtendedKeys = new HashSet<ushort> {
         0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0x6F, 0x90, 0xA3, 0xA5
@@ -194,12 +200,93 @@ public static class PcNative
         else SetCursorPos(x, y);
     }
 
-    public static void Click(int x, int y, string button, int count, bool animate)
+    static void ButtonFlags(string button, out uint down, out uint up)
     {
-        uint down = 0x0002;
-        uint up = 0x0004;
+        down = 0x0002;
+        up = 0x0004;
         if (button == "right") { down = 0x0008; up = 0x0010; }
         else if (button == "middle") { down = 0x0020; up = 0x0040; }
+    }
+
+    static INPUT MouseMove(int dx, int dy)
+    {
+        INPUT input = new INPUT();
+        input.type = INPUT_MOUSE;
+        input.u.mi.dwFlags = MOUSEEVENTF_MOVE;
+        input.u.mi.dx = dx;
+        input.u.mi.dy = dy;
+        return input;
+    }
+
+    static void ReleaseHeld()
+    {
+        if (!held) return;
+        held = false;
+        HoldTimer.Change(Timeout.Infinite, Timeout.Infinite);
+        try { Send(new List<INPUT> { Mouse(heldUp, 0) }); }
+        catch (InvalidOperationException) { }
+    }
+
+    static void MoveHeld(int x, int y, bool animate)
+    {
+        POINT start;
+        GetCursorPos(out start);
+        int dx = x - start.X;
+        int dy = y - start.Y;
+        int distance = Math.Max(Math.Abs(dx), Math.Abs(dy));
+        if (distance < 2)
+        {
+            SetCursorPos(x, y);
+            return;
+        }
+
+        int steps = animate ? Math.Min(60, Math.Max(4, distance / 12)) : 1;
+        for (int i = 1; i <= steps; i++)
+        {
+            int targetX = (int)Math.Round(start.X + dx * (double)i / steps);
+            int targetY = (int)Math.Round(start.Y + dy * (double)i / steps);
+            POINT current;
+            GetCursorPos(out current);
+            int stepX = targetX - current.X;
+            int stepY = targetY - current.Y;
+            if (stepX != 0 || stepY != 0) Send(new List<INPUT> { MouseMove(stepX, stepY) });
+            if (animate) Thread.Sleep(8);
+        }
+        SetCursorPos(x, y);
+    }
+
+    public static bool Holding
+    {
+        get { return held; }
+    }
+
+    public static void HoldStart(int x, int y, string button, bool animate)
+    {
+        ReleaseHeld();
+        MoveCursor(x, y, animate);
+        Thread.Sleep(animate ? 90 : 30);
+        ButtonFlags(button, out heldDown, out heldUp);
+        Send(new List<INPUT> { Mouse(heldDown, 0) });
+        held = true;
+        HoldTimer.Change(HOLD_AUTO_RELEASE_MS, Timeout.Infinite);
+    }
+
+    public static void HoldMove(int x, int y, bool animate)
+    {
+        if (!held) throw new InvalidOperationException("No mouse button is held. Call drag_start first.");
+        MoveHeld(x, y, animate);
+        HoldTimer.Change(HOLD_AUTO_RELEASE_MS, Timeout.Infinite);
+    }
+
+    public static void HoldEnd()
+    {
+        ReleaseHeld();
+    }
+
+    public static void Click(int x, int y, string button, int count, bool animate)
+    {
+        uint down, up;
+        ButtonFlags(button, out down, out up);
 
         MoveCursor(x, y, animate);
         Thread.Sleep(animate ? 90 : 30);
@@ -212,20 +299,27 @@ public static class PcNative
         }
     }
 
-    public static void Drag(int x1, int y1, int x2, int y2, int durationMs, bool animate)
+    public static void Drag(int x1, int y1, int x2, int y2, int durationMs, bool animate, string button)
     {
-        int steps = Math.Max(5, durationMs / 15);
-        MoveCursor(x1, y1, animate);
-        Thread.Sleep(animate ? 90 : 30);
-        Send(new List<INPUT> { Mouse(0x0002, 0) });
-        for (int i = 1; i <= steps; i++)
+        HoldStart(x1, y1, button, animate);
+        try
         {
-            double t = animate ? EaseInOut((double)i / steps) : (double)i / steps;
-            SetCursorPos((int)Math.Round(x1 + (x2 - x1) * t), (int)Math.Round(y1 + (y2 - y1) * t));
-            Thread.Sleep(Math.Max(1, durationMs / steps));
+            int steps = Math.Max(5, durationMs / 15);
+            for (int i = 1; i <= steps; i++)
+            {
+                double t = animate ? EaseInOut((double)i / steps) : (double)i / steps;
+                MoveHeld(
+                    (int)Math.Round(x1 + (x2 - x1) * t),
+                    (int)Math.Round(y1 + (y2 - y1) * t),
+                    false);
+                Thread.Sleep(Math.Max(1, durationMs / steps));
+            }
+            if (animate) Thread.Sleep(60);
         }
-        if (animate) Thread.Sleep(60);
-        Send(new List<INPUT> { Mouse(0x0004, 0) });
+        finally
+        {
+            ReleaseHeld();
+        }
     }
 
     public static void Scroll(int amount, bool horizontal, bool animate)

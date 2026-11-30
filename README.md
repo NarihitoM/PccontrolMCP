@@ -113,7 +113,8 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 | `click` | Click at x,y (left, right, middle, double) |
 | `tap_element` | Click an element from `get_ui` by index (presses buttons directly when possible) |
 | `move_mouse` | Hover at x,y |
-| `drag` | Drag from one point to another |
+| `drag` | Drag from one point to another with real mouse-move events; supports left/right/middle |
+| `drag_start` / `drag_move` / `drag_end` | Grab mode: press and hold, move while held (inspect the screen between moves), then drop |
 | `scroll` | Mouse wheel up, down, left, right |
 | `type_text` | Type any text, optionally into a `get_ui` element and replacing its content |
 | `press_key` | Keys and shortcuts: `enter`, `ctrl+c`, `alt+tab`, `win+d`, `ctrl+shift+esc`... |

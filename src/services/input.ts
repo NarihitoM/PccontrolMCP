@@ -31,9 +31,22 @@ export async function drag(
   x2: number,
   y2: number,
   durationMs: number,
+  button: MouseButton,
   animate = true,
 ): Promise<void> {
-  await callBridge("drag", { x1, y1, x2, y2, durationMs, animate }, doneSchema, durationMs + 10_000);
+  await callBridge("drag", { x1, y1, x2, y2, durationMs, button, animate }, doneSchema, durationMs + 10_000);
+}
+
+export async function dragStart(x: number, y: number, button: MouseButton, animate = true): Promise<void> {
+  await callBridge("drag_start", { x, y, button, animate }, doneSchema);
+}
+
+export async function dragMove(x: number, y: number, animate = true): Promise<void> {
+  await callBridge("drag_move", { x, y, animate }, doneSchema);
+}
+
+export async function dragEnd(): Promise<void> {
+  await callBridge("drag_end", {}, doneSchema);
 }
 
 export function scrollAmount(direction: ScrollDirection, amount: number): { amount: number; horizontal: boolean } {

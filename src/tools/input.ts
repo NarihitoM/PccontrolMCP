@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { respond } from "../lib/tool.js";
-import { click, drag, moveMouse, pressCombo, scroll, typeText } from "../services/input.js";
+import { click, drag, dragEnd, dragMove, dragStart, moveMouse, pressCombo, scroll, typeText } from "../services/input.js";
 import { center, elementLabel, findElement, focusElement, invokeElement } from "../services/ui.js";
 
 const MAX_WAIT_MS = 30_000;
@@ -67,20 +67,64 @@ export function registerInputTools(server: McpServer): void {
     "drag",
     {
       title: "Drag",
-      description: "Drag with the left mouse button from (x1,y1) to (x2,y2), e.g. to move files, sliders or windows.",
+      description: "Drag from (x1,y1) to (x2,y2) with real mouse-move events, e.g. to move files, sliders or windows. Use drag_start/drag_move/drag_end when you need to look at the screen mid-drag.",
       inputSchema: {
         x1: coordinate,
         y1: coordinate,
         x2: coordinate,
         y2: coordinate,
         durationMs: z.number().int().min(50).max(5000).default(400),
+        button,
         animate,
       },
     },
-    ({ x1, y1, x2, y2, durationMs, animate }) =>
+    ({ x1, y1, x2, y2, durationMs, button, animate }) =>
       respond(async () => {
-        await drag(x1, y1, x2, y2, durationMs, animate);
-        return `Dragged (${x1},${y1}) -> (${x2},${y2})`;
+        await drag(x1, y1, x2, y2, durationMs, button, animate);
+        return `Dragged ${button} from (${x1},${y1}) -> (${x2},${y2})`;
+      }),
+  );
+
+  server.registerTool(
+    "drag_start",
+    {
+      title: "Start drag (grab)",
+      description: "Press and hold a mouse button at x,y without releasing. Then call drag_move to reposition (you can screenshot or call get_ui between moves) and drag_end to drop. The button releases automatically after 5 minutes.",
+      inputSchema: { x: coordinate, y: coordinate, button, animate },
+    },
+    ({ x, y, button, animate }) =>
+      respond(async () => {
+        await dragStart(x, y, button, animate);
+        return `Holding ${button} at (${x},${y}). Use drag_move, then drag_end to release.`;
+      }),
+  );
+
+  server.registerTool(
+    "drag_move",
+    {
+      title: "Move while dragging",
+      description: "Move the cursor to x,y while a mouse button is held after drag_start. Sends real mouse-move events so apps that track grabbing respond.",
+      inputSchema: { x: coordinate, y: coordinate, animate },
+    },
+    ({ x, y, animate }) =>
+      respond(async () => {
+        await dragMove(x, y, animate);
+        return `Dragged to (${x},${y}), button still held`;
+      }),
+  );
+
+  server.registerTool(
+    "drag_end",
+    {
+      title: "End drag (drop)",
+      description: "Release the mouse button held by drag_start.",
+      inputSchema: {},
+      annotations: { readOnlyHint: false },
+    },
+    () =>
+      respond(async () => {
+        await dragEnd();
+        return "Released the held mouse button";
       }),
   );
 
