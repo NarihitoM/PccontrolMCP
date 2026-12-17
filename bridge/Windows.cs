@@ -37,7 +37,7 @@ public static class PcWindows
         return new Dictionary<string, object> { { "foreground", PcNative.ForegroundHandle() }, { "windows", windows } };
     }
 
-    static PcWindow Find(PcArgs args)
+    public static PcWindow Find(PcArgs args)
     {
         PcWindow[] windows = PcNative.ListWindows();
         if (args.Has("handle"))

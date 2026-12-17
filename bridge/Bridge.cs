@@ -91,6 +91,16 @@ public static class PcBridge
         { "system_info", a => PcMachine.Info() },
         { "lock_screen", a => Result("locked", PcNative.Lock()) },
         { "sleep_pc", a => { PcMachine.Sleep(); return Done(); } },
+        { "bg_get_ui", PcUi.ReadBackground },
+        { "bg_tap_element", PcUi.BgTap },
+        { "bg_type_element", PcUi.BgTypeElement },
+        { "bg_screenshot", PcBackground.Screenshot },
+        { "bg_click", PcBackground.Click },
+        { "bg_move_mouse", PcBackground.MoveMouse },
+        { "bg_drag", PcBackground.Drag },
+        { "bg_scroll", PcBackground.Scroll },
+        { "bg_type_text", PcBackground.TypeText },
+        { "bg_press_keys", PcBackground.PressKeys },
     };
 
     public static Dictionary<string, object> Result(string key, object value)

@@ -29,7 +29,7 @@ export class WindowError extends Error {
   }
 }
 
-function targetArgs(target: WindowTarget): Record<string, unknown> {
+export function targetArgs(target: WindowTarget): Record<string, unknown> {
   if (target.handle !== undefined) return { handle: target.handle };
   if (target.query?.trim()) return { query: target.query.trim() };
   throw new WindowError("Give a window title / app name (query) or a handle from list_windows.");

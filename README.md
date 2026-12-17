@@ -119,6 +119,15 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 | `type_text` | Type any text, optionally into a `get_ui` element and replacing its content |
 | `press_key` | Keys and shortcuts: `enter`, `ctrl+c`, `alt+tab`, `win+d`, `ctrl+shift+esc`... |
 | `wait` | Wait for the screen to settle |
+| `bg_get_ui` | Read a background window's UI elements without focusing it (window-relative coordinates) |
+| `bg_screenshot` | Capture a background window even if covered by other windows (must not be minimized) |
+| `bg_tap_element` | Interact with a `bg_get_ui` element via UI Automation or background messages without moving the cursor |
+| `bg_click` | Background mouse click at window-relative x,y without moving the real cursor or stealing focus |
+| `bg_move_mouse` | Background mouse hover at window-relative x,y without moving the real cursor |
+| `bg_drag` | Background drag from (x1,y1) to (x2,y2) in window-relative coordinates without moving the cursor |
+| `bg_scroll` | Background mouse wheel scroll in a specific window without moving the cursor |
+| `bg_type_text` | Type into a background window or `bg_get_ui` element without stealing focus |
+| `bg_press_key` | Send a key or shortcut to a background window without stealing focus |
 | `list_windows` | Open windows with handle, title, app and position |
 | `focus_window` | Bring a window to the front by title, app name or handle |
 | `window_action` | Minimize, maximize, restore or close a window |

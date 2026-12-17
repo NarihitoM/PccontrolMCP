@@ -68,6 +68,34 @@ public static class PcScreen
         return resized;
     }
 
+    public static Dictionary<string, object> EncodeCapture(Bitmap capture, int originX, int originY, int maxSide, int maxBase64)
+    {
+        double scale = Math.Min(1.0, maxSide / (double)Math.Max(capture.Width, capture.Height));
+        int width = Math.Max(1, (int)Math.Round(capture.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(capture.Height * scale));
+        Bitmap image = scale < 1.0 ? Resize(capture, width, height) : capture;
+
+        try
+        {
+            string format = "png";
+            string data = Encode(image, false);
+            if (data.Length > maxBase64)
+            {
+                format = "jpeg";
+                data = Encode(image, true);
+            }
+            return new Dictionary<string, object>
+            {
+                { "data", data }, { "format", format }, { "x", originX }, { "y", originY },
+                { "screenWidth", capture.Width }, { "screenHeight", capture.Height }, { "width", width }, { "height", height },
+            };
+        }
+        finally
+        {
+            if (image != capture) image.Dispose();
+        }
+    }
+
     public static object Capture(PcArgs args)
     {
         Rectangle bounds = Bounds(args);
@@ -80,31 +108,7 @@ public static class PcScreen
             {
                 graphics.CopyFromScreen(bounds.X, bounds.Y, 0, 0, capture.Size);
             }
-
-            double scale = Math.Min(1.0, maxSide / (double)Math.Max(bounds.Width, bounds.Height));
-            int width = Math.Max(1, (int)Math.Round(bounds.Width * scale));
-            int height = Math.Max(1, (int)Math.Round(bounds.Height * scale));
-            Bitmap image = scale < 1.0 ? Resize(capture, width, height) : capture;
-
-            try
-            {
-                string format = "png";
-                string data = Encode(image, false);
-                if (data.Length > maxBase64)
-                {
-                    format = "jpeg";
-                    data = Encode(image, true);
-                }
-                return new Dictionary<string, object>
-                {
-                    { "data", data }, { "format", format }, { "x", bounds.X }, { "y", bounds.Y },
-                    { "screenWidth", bounds.Width }, { "screenHeight", bounds.Height }, { "width", width }, { "height", height },
-                };
-            }
-            finally
-            {
-                if (image != capture) image.Dispose();
-            }
+            return EncodeCapture(capture, bounds.X, bounds.Y, maxSide, maxBase64);
         }
     }
 }
