@@ -177,8 +177,9 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 - The server talks to your MCP client only on your computer (stdio). It opens no network port and
   sends nothing anywhere. Screenshots and camera photos go to your AI tool, which may send them to its
   AI provider and keep a copy.
-- The camera is on only while `camera_snapshot` or `watch_camera` runs. The server asks you once per
-  session first when the client supports it, records no sound and saves no photos to disk.
+- The camera is on only while `camera_snapshot` or `watch_camera` runs. The server does not
+  ask before turning it on: your AI tool's own approval settings decide that, so do not auto-approve
+  these two tools if you want to be asked each time. It records no sound and saves no photos to disk.
 - There is no shell or file-writing tool. `open_path` refuses programs and scripts, and `open_url` only
   opens http and https links.
 - `lock_screen`, `sleep_pc` and `window_action` are marked destructive, so clients ask before running them.
