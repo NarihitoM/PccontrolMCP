@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { askUser, canAskUser } from "../lib/elicit.js";
+import { confirmed } from "../lib/elicit.js";
 import { respond } from "../lib/tool.js";
 import { MEDIA_KEYS, type MediaKey } from "../services/keys.js";
 import { pressKeyCodes } from "../services/input.js";
@@ -20,14 +20,6 @@ import {
 
 const percent = z.number().int().min(0).max(100);
 const MEDIA_KEY_NAMES = Object.keys(MEDIA_KEYS) as [MediaKey, ...MediaKey[]];
-
-async function confirmed(server: McpServer, message: string): Promise<boolean> {
-  if (!canAskUser(server)) return true;
-  const answers = await askUser(server, message, {
-    confirm: { title: "Type yes to continue", description: "Anything else cancels." },
-  });
-  return answers?.confirm.toLowerCase() === "yes";
-}
 
 export function registerSystemTools(server: McpServer): void {
   server.registerTool(

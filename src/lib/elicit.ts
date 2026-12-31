@@ -9,6 +9,14 @@ export function canAskUser(server: McpServer): boolean {
   return Boolean(server.server.getClientCapabilities()?.elicitation);
 }
 
+export async function confirmed(server: McpServer, message: string): Promise<boolean> {
+  if (!canAskUser(server)) return true;
+  const answers = await askUser(server, message, {
+    confirm: { title: "Type yes to continue", description: "Anything else cancels." },
+  });
+  return answers?.confirm.toLowerCase() === "yes";
+}
+
 export async function askUser<Key extends string>(
   server: McpServer,
   message: string,

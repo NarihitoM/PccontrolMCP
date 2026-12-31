@@ -2,7 +2,7 @@
 
 Control your Windows PC from Claude (or any MCP client) by just asking:
 "open Spotify and play my liked songs", "turn the volume down to 20", "close all Chrome windows",
-"what's on my screen?".
+"what's on my screen?", "look through my webcam and tell me what you see".
 
 It reads the screen through Windows UI Automation, moves the mouse, types, manages windows and apps,
 and changes volume and brightness. Nothing extra to install: it uses the PowerShell and .NET that ship
@@ -92,7 +92,8 @@ claude mcp add pc -s user -- node "C:\path\to\PcMCP\dist\index.js"
 The server starts one hidden PowerShell process. PowerShell compiles the C# files in [`bridge/`](bridge)
 once (cached in `%LOCALAPPDATA%\pc-mcp`) and then answers requests over stdin/stdout. The C# code calls
 standard Windows APIs: `SendInput` for mouse and keyboard, UI Automation to read windows, GDI+ for
-screenshots and Core Audio for volume. All of it is plain source you can read in this repo.
+screenshots, Core Audio for volume and Windows Media Capture for the webcam. All of it is
+plain source you can read in this repo.
 
 Coordinates are physical screen pixels, the same in `get_ui`, `screenshot` and `click`.
 
@@ -110,6 +111,9 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 | `get_ui` | Read the foreground window (or any window) as a numbered list of elements |
 | `screenshot` | Screenshot of all screens or one monitor, scaled down, with click conversion |
 | `list_monitors` | Monitors with size and position |
+| `list_cameras` | Connected webcams (does not turn them on) |
+| `camera_snapshot` | One webcam photo of the real world in front of the PC |
+| `watch_camera` | Watch through the webcam for up to 50 seconds and return a photo when something moves |
 | `click` | Click at x,y (left, right, middle, double) |
 | `tap_element` | Click an element from `get_ui` by index (presses buttons directly when possible) |
 | `move_mouse` | Hover at x,y |
@@ -155,6 +159,12 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 - **`focus_window` says another window kept the focus.** Windows limits focus stealing. Click the window
   or its taskbar button instead.
 - **Brightness is not available.** It only works on built-in laptop screens, not external monitors.
+- **The camera is blocked.** Open Settings > Privacy & security > Camera and turn on camera access and
+  desktop app access.
+- **The camera photo is black or never arrives.** Open the lens cover or privacy switch, and close other
+  apps that may be using the camera.
+- **The camera tools say they do not work on this PC.** Windows N editions need the Media Feature Pack
+  (Settings > Optional features). All other tools keep working without it.
 - **The first call takes a few seconds.** The helper compiles once and is cached afterwards; later
   starts take about one second.
 - **Antivirus.** All logic is compiled C# from `bridge/`, so Windows Defender does not need to scan a
@@ -165,7 +175,10 @@ time. Pass `animate: false` to `click`, `tap_element`, `move_mouse`, `drag`, `sc
 ## Security
 
 - The server talks to your MCP client only on your computer (stdio). It opens no network port and
-  sends nothing anywhere.
+  sends nothing anywhere. Screenshots and camera photos go to your AI tool, which may send them to its
+  AI provider and keep a copy.
+- The camera is on only while `camera_snapshot` or `watch_camera` runs. The server asks you once per
+  session first when the client supports it, records no sound and saves no photos to disk.
 - There is no shell or file-writing tool. `open_path` refuses programs and scripts, and `open_url` only
   opens http and https links.
 - `lock_screen`, `sleep_pc` and `window_action` are marked destructive, so clients ask before running them.
@@ -185,13 +198,13 @@ npm run inspect      # try the tools in MCP Inspector
 ```
 
 ```
-bridge/              C# helper compiled by PowerShell (input, windows, UI Automation, screen, audio)
+bridge/              C# helper compiled by PowerShell (input, windows, UI Automation, screen, audio, camera)
 src/
   index.ts           CLI entry: setup, help, or start the server
   server.ts          MCP server and instructions
   cli/               setup wizard
   lib/               PowerShell bridge, reply protocol, tool helpers
-  services/          screen, ui, input, keys, windows, apps, system
+  services/          screen, camera, ui, input, keys, windows, apps, system
   setup/             AI client detection and config writing
   tools/             MCP tool definitions
 ```

@@ -52,9 +52,11 @@ public class PcArgs
 
 public static class PcBridge
 {
-    delegate object Operation(PcArgs args);
+    public delegate object Operation(PcArgs args);
 
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 64 };
+
+    static readonly string[] CameraOperations = { "list_cameras", "camera_open", "camera_frame", "camera_motion", "camera_close" };
 
     static readonly Dictionary<string, Operation> Operations = new Dictionary<string, Operation>
     {
@@ -102,6 +104,19 @@ public static class PcBridge
         { "bg_type_text", PcBackground.TypeText },
         { "bg_press_keys", PcBackground.PressKeys },
     };
+
+    public static void Register(string name, Operation operation)
+    {
+        Operations[name] = operation;
+    }
+
+    public static void DisableCamera(string reason)
+    {
+        foreach (string name in CameraOperations)
+        {
+            Register(name, a => { throw new NotSupportedException("The camera tools do not work on this PC: " + reason); });
+        }
+    }
 
     public static Dictionary<string, object> Result(string key, object value)
     {
