@@ -1,13 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { confirmed } from "../lib/elicit.js";
 import { respond } from "../lib/tool.js";
 import { cameraSnapshot, formatCameras, listCameras, watchCamera } from "../services/camera.js";
 
 const DEFAULT_MAX_SIDE = 1280;
 const DEFAULT_WATCH_SECONDS = 30;
 const MAX_WATCH_SECONDS = 50;
-const DECLINED = "The user did not allow the camera.";
 
 const camera = z.number().int().min(0).max(16).default(0).describe("Camera index from list_cameras. Default: the first camera");
 const maxSide = z
@@ -19,13 +17,6 @@ const maxSide = z
   .describe("Longest side of the returned photo in pixels");
 
 export function registerCameraTools(server: McpServer): void {
-  let allowed = false;
-
-  async function cameraAllowed(): Promise<boolean> {
-    allowed ||= await confirmed(server, "Let the AI use your camera until this session ends? Photos are sent to your AI tool.");
-    return allowed;
-  }
-
   server.registerTool(
     "list_cameras",
     {
@@ -45,8 +36,7 @@ export function registerCameraTools(server: McpServer): void {
         "Take one photo with the webcam to see the real world in front of the PC (people, objects, the room). The camera turns on for a few seconds, then off. Only use it when the user wants you to look. For the screen use screenshot.",
       inputSchema: { camera, maxSide },
     },
-    (args) =>
-      respond(async () => ((await cameraAllowed()) ? cameraSnapshot(args.camera, args.maxSide) : DECLINED)),
+    (args) => respond(() => cameraSnapshot(args.camera, args.maxSide)),
   );
 
   server.registerTool(
@@ -72,8 +62,6 @@ export function registerCameraTools(server: McpServer): void {
       },
     },
     ({ seconds, sensitivity, ...args }, { signal }) =>
-      respond(async () =>
-        (await cameraAllowed()) ? watchCamera(args.camera, seconds, sensitivity, args.maxSide, signal) : DECLINED,
-      ),
+      respond(() => watchCamera(args.camera, seconds, sensitivity, args.maxSide, signal)),
   );
 }
